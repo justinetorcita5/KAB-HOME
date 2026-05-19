@@ -1,0 +1,15 @@
+{
+  "name": "kab-home-project",
+  "version": "1.0.0",
+  "description": "KAB-Home Project Root",
+  "scripts": {
+    "start": "npm start --prefix frontend-react",
+    "dev": "npm run dev --prefix frontend-react",
+    "build": "npm run build --prefix frontend-react",
+    "lint": "npm run lint --prefix frontend-react",
+    "preview": "npm run preview --prefix frontend-react",
+    "install-frontend": "npm install --prefix frontend-react",
+    "mobile": "npm start --prefix mobile",
+    "mobile-web": "npm run web --prefix mobile"
+  }
+}

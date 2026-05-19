@@ -1,0 +1,36 @@
+# kab-home/.htaccess
+Options -Indexes
+ServerSignature Off
+
+# Block access to sensitive files
+<FilesMatch "\.(sql|log|env|md|json|lock)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Block access to includes and database directories
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to includes/ and database/
+    RewriteRule ^includes/ - [F,L]
+    RewriteRule ^database/ - [F,L]
+
+    # Redirect www to non-www (optional, adjust domain)
+    # RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    # RewriteRule ^ http://%1%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+# Security headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Prevent access to hidden files
+<Files ".*">
+    Order allow,deny
+    Deny from all
+</Files>
