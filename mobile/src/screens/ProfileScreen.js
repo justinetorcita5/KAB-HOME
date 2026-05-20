@@ -89,7 +89,7 @@ const ProfileScreen = ({ navigation }) => {
             </View>
             <View style={styles.quickStatDivider} />
             <View style={styles.quickStatItem}>
-              <Text style={styles.quickStatVal}>2024</Text>
+              <Text style={styles.quickStatVal}>{user?.created_at ? new Date(user.created_at).getFullYear() : '2024'}</Text>
               <Text style={styles.quickStatLabel}>JOINED</Text>
             </View>
           </View>

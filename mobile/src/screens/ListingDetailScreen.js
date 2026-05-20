@@ -198,6 +198,13 @@ const ListingDetailScreen = ({ route, navigation }) => {
 
   return (
     <View style={styles.container}>
+      <View style={styles.watermarkContainer}>
+        <Image 
+          source={{ uri: `${BASE_URL}assets/Capstone_logo.png` }} 
+          style={styles.watermark}
+          resizeMode="contain"
+        />
+      </View>
       {/* Header Overlays */}
       <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
         <BlurView intensity={20} style={styles.headerBtnBlur}>
@@ -327,7 +334,7 @@ const ListingDetailScreen = ({ route, navigation }) => {
               </View>
               <View>
                 <Text style={styles.landlordName}>{listing.landlord_name}</Text>
-                <Text style={styles.landlordSub}>Elite Landlord • Joined 2024</Text>
+                <Text style={styles.landlordSub}>Elite Landlord • Joined {listing.landlord_joined ? new Date(listing.landlord_joined).getFullYear() : '2024'}</Text>
               </View>
             </View>
             
@@ -412,6 +419,17 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+  },
+  watermarkContainer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    opacity: 0.1,
+    zIndex: -1,
+  },
+  watermark: {
+    width: width * 1.5,
+    height: width * 1.5,
   },
   centered: {
     flex: 1,

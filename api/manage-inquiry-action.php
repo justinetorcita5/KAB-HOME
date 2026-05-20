@@ -61,6 +61,18 @@ try {
     if ($action === 'delete') {
         $db->prepare("DELETE FROM inquiries WHERE id = ?")->execute([$inquiryId]);
         $message = "Inquiry deleted successfully.";
+    } elseif ($action === 'reply') {
+        if (!$isOwner && !$isAdmin) {
+            throw new Exception('Only landlords or admins can reply to inquiries');
+        }
+        $replyText = trim($data['reply'] ?? '');
+        if (empty($replyText)) {
+            throw new Exception('Reply message cannot be empty');
+        }
+        
+        $stmt = $db->prepare("UPDATE inquiries SET reply = ?, status = 'replied', replied_at = CURRENT_TIMESTAMP WHERE id = ?");
+        $stmt->execute([$replyText, $inquiryId]);
+        $message = "Reply sent successfully.";
     } elseif (in_array($action, ['read', 'replied', 'new'])) {
         if (!$isOwner && !$isAdmin) {
             throw new Exception('Only landlords or admins can change inquiry status');

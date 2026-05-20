@@ -210,12 +210,12 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    opacity: 0.03,
+    opacity: 0.1,
     zIndex: -1,
   },
   watermark: {
-    width: width * 2,
-    height: width * 2,
+    width: width * 1.5,
+    height: width * 1.5,
   },
   blob1: {
     position: 'absolute',

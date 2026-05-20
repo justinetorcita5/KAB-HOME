@@ -35,7 +35,7 @@ try {
 
 // Get listing details - Use LEFT JOIN to be more robust
 $stmt = $db->prepare("
-    SELECT l.*, u.name as landlord_name, u.phone as landlord_phone, u.is_verified as landlord_verified,
+    SELECT l.*, u.name as landlord_name, u.phone as landlord_phone, u.is_verified as landlord_verified, u.created_at as landlord_joined,
            (SELECT COUNT(*) FROM favorites WHERE user_id = ? AND listing_id = l.id) as is_favorited
     FROM listings l
     LEFT JOIN users u ON l.user_id = u.id

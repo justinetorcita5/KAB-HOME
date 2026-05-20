@@ -38,7 +38,7 @@ function handleLogin() {
 
     $db   = getMysqliDB();
     $stmt = $db->prepare(
-        "SELECT id, name, email, password, role, avatar, is_verified, is_banned
+        "SELECT id, name, email, password, role, avatar, is_verified, is_banned, created_at
          FROM users WHERE email = ? LIMIT 1"
     );
     $stmt->bind_param('s', $email);
@@ -78,7 +78,7 @@ function handleLogin() {
         'avatar'   => $user['avatar'],
         'is_verified' => (bool)$user['is_verified'],
         'is_active'   => !$user['is_banned'],
-        'created_at'  => null,
+        'created_at'  => $user['created_at'],
         'csrf_token'  => generateCSRF()
     ];
 

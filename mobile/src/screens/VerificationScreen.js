@@ -14,6 +14,13 @@ const VerificationScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
+      <View style={styles.watermarkContainer}>
+        <Image 
+          source={{ uri: `${BASE_URL}assets/Capstone_logo.png` }} 
+          style={styles.watermark}
+          resizeMode="contain"
+        />
+      </View>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <ChevronLeft size={24} color="#1e293b" />
@@ -120,6 +127,17 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+  },
+  watermarkContainer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    opacity: 0.1,
+    zIndex: -1,
+  },
+  watermark: {
+    width: width * 1.5,
+    height: width * 1.5,
   },
   header: {
     padding: 24,

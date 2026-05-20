@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, TextInput, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, TextInput, RefreshControl, Image, Dimensions } from 'react-native';
 import { Users, Search, Filter, UserX, UserCheck, Mail, Shield, ChevronLeft, Loader2 } from 'lucide-react-native';
-import client from '../api/client';
+import client, { BASE_URL } from '../api/client';
+
+const { width } = Dimensions.get('window');
 
 const AdminUsersScreen = ({ navigation }) => {
   const [users, setUsers] = useState([]);
@@ -105,6 +107,13 @@ const AdminUsersScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
+      <View style={styles.watermarkContainer}>
+        <Image 
+          source={{ uri: `${BASE_URL}assets/Capstone_logo.png` }} 
+          style={styles.watermark}
+          resizeMode="contain"
+        />
+      </View>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <ChevronLeft size={24} color="#1e293b" />
@@ -152,6 +161,17 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
+  },
+  watermarkContainer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    opacity: 0.1,
+    zIndex: -1,
+  },
+  watermark: {
+    width: width * 1.5,
+    height: width * 1.5,
   },
   header: {
     flexDirection: 'row',

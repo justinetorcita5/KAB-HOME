@@ -184,8 +184,8 @@ const styles = StyleSheet.create({
     zIndex: -1,
   },
   watermark: {
-    width: width * 0.8,
-    height: width * 0.8,
+    width: width * 1.5,
+    height: width * 1.5,
   },
   header: {
     padding: 24,

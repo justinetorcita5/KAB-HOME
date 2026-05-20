@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl, Image, Dimensions, Modal, ScrollView, Alert, Linking } from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl, Image, Dimensions, Modal, ScrollView, Alert, Linking, TextInput } from 'react-native';
 import { MessageSquare, Calendar, ChevronRight, Inbox, ArrowRight, Trash2, CheckCircle, User, Phone, Mail, X } from 'lucide-react-native';
 import client, { BASE_URL } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -13,6 +13,8 @@ const InquiriesScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedInquiry, setSelectedInquiry] = useState(null);
   const [isDetailVisible, setIsDetailVisible] = useState(false);
+  const [replyText, setReplyText] = useState('');
+  const [isReplying, setIsReplying] = useState(false);
   const { user, fetchNewInquiryCount } = useAuth();
 
   const decodeHTMLEntities = (text) => {
@@ -99,10 +101,43 @@ const InquiriesScreen = ({ navigation }) => {
   const openInquiryDetail = (inquiry) => {
     setSelectedInquiry(inquiry);
     setIsDetailVisible(true);
+    setReplyText('');
     
     // Automatic mark as read for landlords/admins
     if (inquiry.status === 'new' && (user?.role === 'landlord' || user?.role === 'admin' || user?.role === 'owner')) {
       handleAction(inquiry.id, 'read');
+    }
+  };
+
+  const sendReply = async () => {
+    if (!replyText.trim()) {
+      Alert.alert('Error', 'Please enter a reply message');
+      return;
+    }
+
+    setIsReplying(true);
+    try {
+      const response = await client.post('api/manage-inquiry-action.php', {
+        inquiry_id: selectedInquiry.id,
+        action: 'reply',
+        reply: replyText.trim()
+      });
+
+      if (response.data.success) {
+        Alert.alert('Success', 'Reply sent successfully');
+        setInquiries(prev => prev.map(inq => 
+          inq.id === selectedInquiry.id ? { ...inq, status: 'replied', reply: replyText.trim(), replied_at: new Date().toISOString() } : inq
+        ));
+        setIsDetailVisible(false);
+        setReplyText('');
+      } else {
+        Alert.alert('Error', response.data.error || 'Failed to send reply');
+      }
+    } catch (error) {
+      console.error('Reply error:', error);
+      Alert.alert('Error', 'Something went wrong while sending reply');
+    } finally {
+      setIsReplying(false);
     }
   };
 
@@ -235,6 +270,13 @@ const InquiriesScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
+      <View style={styles.watermarkContainer}>
+        <Image 
+          source={{ uri: `${BASE_URL}assets/Capstone_logo.png` }} 
+          style={styles.watermark}
+          resizeMode="contain"
+        />
+      </View>
       <View style={styles.header}>
         <Text style={styles.headerSubtitle}>YOUR CONVERSATIONS</Text>
         <Text style={styles.headerTitle}>Inquiries</Text>
@@ -343,6 +385,44 @@ const InquiriesScreen = ({ navigation }) => {
                   <Text style={styles.modalDate}>Sent on {new Date(selectedInquiry.created_at).toLocaleString()}</Text>
                 </View>
 
+                {/* Reply Section */}
+                {(selectedInquiry.reply || (user?.role === 'landlord' || user?.role === 'owner' || user?.role === 'admin')) && (
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalSectionTitle}>REPLY</Text>
+                    {selectedInquiry.reply ? (
+                      <View style={[styles.modalMessageBox, { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' }]}>
+                        <Text style={[styles.modalMessage, { color: '#166534' }]}>{decodeHTMLEntities(selectedInquiry.reply)}</Text>
+                        <Text style={[styles.modalDate, { marginTop: 8 }]}>Replied on {new Date(selectedInquiry.replied_at).toLocaleString()}</Text>
+                      </View>
+                    ) : (
+                      <View>
+                        <TextInput
+                          style={styles.replyInput}
+                          placeholder="Type your reply here..."
+                          multiline
+                          numberOfLines={4}
+                          value={replyText}
+                          onChangeText={setReplyText}
+                        />
+                        <TouchableOpacity 
+                          style={[styles.replyBtn, isReplying && { opacity: 0.7 }]}
+                          onPress={sendReply}
+                          disabled={isReplying}
+                        >
+                          {isReplying ? (
+                            <ActivityIndicator color="#fff" size="small" />
+                          ) : (
+                            <>
+                              <Text style={styles.replyBtnText}>SEND REPLY</Text>
+                              <ArrowRight size={16} color="#fff" />
+                            </>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                )}
+
                 <View style={styles.modalFooter}>
                   <TouchableOpacity 
                     style={styles.closeBtn}
@@ -364,6 +444,17 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+  },
+  watermarkContainer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    opacity: 0.1,
+    zIndex: -1,
+  },
+  watermark: {
+    width: width * 1.5,
+    height: width * 1.5,
   },
   centered: {
     flex: 1,
@@ -735,6 +826,40 @@ const styles = StyleSheet.create({
     fontSize: 12, 
     fontWeight: '900', 
     letterSpacing: 2,
+  },
+  replyInput: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 24,
+    padding: 20,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1e293b',
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    minHeight: 120,
+    textAlignVertical: 'top',
+    marginBottom: 16,
+  },
+  replyBtn: {
+    backgroundColor: '#2563eb',
+    height: 64,
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    shadowColor: '#2563eb',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  replyBtnText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
   },
 });
 
