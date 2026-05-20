@@ -13,6 +13,13 @@ const ListingDetail = () => {
   const [error, setError] = useState(null)
   const [activeImage, setActiveImage] = useState(0)
 
+  const decodeHTMLEntities = (text) => {
+    if (!text) return '';
+    const txt = document.createElement('textarea');
+    txt.innerHTML = text;
+    return txt.value;
+  };
+
   useEffect(() => {
     const fetchListing = async () => {
       setLoading(true)
@@ -128,7 +135,7 @@ const ListingDetail = () => {
             <div className="bg-white/60 backdrop-blur-md rounded-[2.5rem] border border-white/40 p-8 md:p-10 shadow-sm mb-8">
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-8 mb-10 pb-10 border-b border-slate-100/50">
                 <div className="flex-1">
-                  <h1 className="text-4xl font-black text-slate-800 mb-4 tracking-tight leading-tight">{listing.title}</h1>
+                  <h1 className="text-4xl font-black text-slate-800 mb-4 tracking-tight leading-tight">{decodeHTMLEntities(listing.title)}</h1>
                   <div className="flex flex-wrap items-center gap-6 text-[11px] font-black uppercase tracking-widest text-slate-400">
                     <span className="flex items-center gap-2"><MapPin className="w-4 h-4 text-rose-500" /> {listing.address}</span>
                     <span className="flex items-center gap-2"><Info className="w-4 h-4 text-blue-500" /> {listing.views.toLocaleString()} VIEWS</span>
@@ -172,7 +179,7 @@ const ListingDetail = () => {
                   About this Property
                 </h3>
                 <p className="text-slate-600 text-base leading-relaxed font-medium bg-slate-50/50 rounded-[2rem] p-8 border border-slate-100/50 whitespace-pre-line">
-                  {listing.description}
+                  {decodeHTMLEntities(listing.description)}
                 </p>
               </div>
 

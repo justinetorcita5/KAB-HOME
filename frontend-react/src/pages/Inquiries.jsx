@@ -23,6 +23,13 @@ const Inquiries = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [message, setMessage] = useState(null)
 
+  const decodeHTMLEntities = (text) => {
+    if (!text) return '';
+    const txt = document.createElement('textarea');
+    txt.innerHTML = text;
+    return txt.value;
+  };
+
   const fetchInquiries = useCallback(async () => {
     setLoading(true)
     try {
@@ -219,7 +226,7 @@ const Inquiries = () => {
 
                   <div className="bg-slate-50/50 rounded-[1.5rem] p-6 mb-6 border border-slate-100/50">
                     <p className="text-sm text-slate-600 leading-relaxed font-medium whitespace-pre-wrap">
-                      {inq.message}
+                      {decodeHTMLEntities(inq.message)}
                     </p>
                   </div>
 
@@ -227,7 +234,7 @@ const Inquiries = () => {
                     <div className="flex items-center gap-3 text-[11px] font-black text-slate-400 uppercase tracking-widest">
                       <span>Regarding:</span>
                       <Link to={`/listing/${inq.listing_id}`} className="text-blue-600 hover:text-blue-700 flex items-center gap-2 transition bg-blue-50 px-4 py-2 rounded-full group/link">
-                        {inq.listing_title}
+                        {decodeHTMLEntities(inq.listing_title)}
                         <ExternalLink className="w-3.5 h-3.5 group-hover/link:translate-x-0.5 transition-transform" />
                       </Link>
                     </div>

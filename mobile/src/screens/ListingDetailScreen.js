@@ -27,6 +27,19 @@ const ListingDetailScreen = ({ route, navigation }) => {
     move_in_date: new Date().toISOString().split('T')[0],
   });
 
+  const decodeHTMLEntities = (text) => {
+    if (!text) return '';
+    const entities = {
+      '&#039;': "'",
+      '&quot;': '"',
+      '&amp;': '&',
+      '&lt;': '<',
+      '&gt;': '>',
+      '&#39;': "'"
+    };
+    return text.replace(/&#?\w+;/g, (match) => entities[match] || match);
+  };
+
   useEffect(() => {
     const fetchDetail = async () => {
       setLoading(true);
@@ -240,7 +253,7 @@ const ListingDetailScreen = ({ route, navigation }) => {
         <View style={styles.mainCard}>
           <View style={styles.headerInfo}>
             <View style={styles.titleRow}>
-              <Text style={styles.title}>{listing.title}</Text>
+              <Text style={styles.title}>{decodeHTMLEntities(listing.title)}</Text>
               <View style={styles.priceContainer}>
                 <Text style={styles.priceValue}>₱{(listing.price_min || 0).toLocaleString()}</Text>
                 <Text style={styles.pricePeriod}>/ MONTH</Text>
@@ -285,7 +298,7 @@ const ListingDetailScreen = ({ route, navigation }) => {
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>ABOUT THIS PROPERTY</Text>
-            <Text style={styles.description}>{listing.description}</Text>
+            <Text style={styles.description}>{decodeHTMLEntities(listing.description)}</Text>
           </View>
 
           <View style={styles.section}>

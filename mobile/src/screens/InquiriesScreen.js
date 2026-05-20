@@ -15,6 +15,19 @@ const InquiriesScreen = ({ navigation }) => {
   const [isDetailVisible, setIsDetailVisible] = useState(false);
   const { user, fetchNewInquiryCount } = useAuth();
 
+  const decodeHTMLEntities = (text) => {
+    if (!text) return '';
+    const entities = {
+      '&#039;': "'",
+      '&quot;': '"',
+      '&amp;': '&',
+      '&lt;': '<',
+      '&gt;': '>',
+      '&#39;': "'"
+    };
+    return text.replace(/&#?\w+;/g, (match) => entities[match] || match);
+  };
+
   const fetchInquiries = async (isRefreshing = false) => {
     if (isRefreshing) setRefreshing(true);
     try {
@@ -175,7 +188,7 @@ const InquiriesScreen = ({ navigation }) => {
               <MessageSquare size={14} color="#64748b" />
               <Text style={styles.messageLabel}>MESSAGE</Text>
             </View>
-            <Text style={styles.message} numberOfLines={3}>"{item.message}"</Text>
+            <Text style={styles.message} numberOfLines={3}>"{decodeHTMLEntities(item.message)}"</Text>
           </View>
 
           <View style={styles.cardFooter}>
@@ -325,7 +338,7 @@ const InquiriesScreen = ({ navigation }) => {
                 <View style={styles.modalSection}>
                   <Text style={styles.modalSectionTitle}>MESSAGE</Text>
                   <View style={styles.modalMessageBox}>
-                    <Text style={styles.modalMessage}>{selectedInquiry.message}</Text>
+                    <Text style={styles.modalMessage}>{decodeHTMLEntities(selectedInquiry.message)}</Text>
                   </View>
                   <Text style={styles.modalDate}>Sent on {new Date(selectedInquiry.created_at).toLocaleString()}</Text>
                 </View>

@@ -10,6 +10,19 @@ const ListingCard = ({ listing, onPress }) => {
   const isApartment = listing.type === 'apartment';
   const themeColor = isApartment ? ['#e11d48', '#be123c'] : ['#2563eb', '#1e40af'];
 
+  const decodeHTMLEntities = (text) => {
+    if (!text) return '';
+    const entities = {
+      '&#039;': "'",
+      '&quot;': '"',
+      '&amp;': '&',
+      '&lt;': '<',
+      '&gt;': '>',
+      '&#39;': "'"
+    };
+    return text.replace(/&#?\w+;/g, (match) => entities[match] || match);
+  };
+
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.9}>
       {/* Colorful Header Section */}
@@ -17,7 +30,7 @@ const ListingCard = ({ listing, onPress }) => {
         <View style={styles.patternOverlay} />
         
         <Text style={styles.headerTitle} numberOfLines={2}>
-          {listing.title}
+          {decodeHTMLEntities(listing.title)}
         </Text>
         
         {/* Badges Overlay */}
@@ -67,7 +80,7 @@ const ListingCard = ({ listing, onPress }) => {
         </View>
 
         <Text style={styles.title} numberOfLines={1}>
-          {listing.title} - {listing.barangay}
+          {decodeHTMLEntities(listing.title)} - {listing.barangay}
         </Text>
 
         <View style={styles.location}>

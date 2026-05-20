@@ -4,6 +4,13 @@ import { MapPin, Star, CheckCircle2, Heart } from 'lucide-react'
 const ListingCard = ({ listing }) => {
   const isFav = false // Later from state/context
 
+  const decodeHTMLEntities = (text) => {
+    if (!text) return '';
+    const txt = document.createElement('textarea');
+    txt.innerHTML = text;
+    return txt.value;
+  };
+
   // Determine card theme based on listing type
   const isApartment = listing.type === 'apartment'
   const themeColor = isApartment ? 'bg-[#e11d48]' : 'bg-[#1a56db]' // Red for apartment, Blue for boarding house
@@ -16,7 +23,7 @@ const ListingCard = ({ listing }) => {
         <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
         
         <h2 className="text-white text-2xl font-bold z-10 leading-tight">
-          {listing.title}
+          {decodeHTMLEntities(listing.title)}
         </h2>
         
         {/* Badges Overlay */}
@@ -58,7 +65,7 @@ const ListingCard = ({ listing }) => {
         </div>
 
         <h3 className="font-bold text-slate-800 text-lg mb-1 line-clamp-1 group-hover:text-blue-600 transition-colors">
-          <Link to={`/listing/${listing.id}`}>{listing.title} - {listing.barangay}</Link>
+          <Link to={`/listing/${listing.id}`}>{decodeHTMLEntities(listing.title)} - {listing.barangay}</Link>
         </h3>
 
         <div className="flex items-center gap-1.5 text-sm mb-4 text-slate-500 font-medium">

@@ -29,6 +29,13 @@ const ManageListings = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [message, setMessage] = useState(null)
 
+  const decodeHTMLEntities = (text) => {
+    if (!text) return '';
+    const txt = document.createElement('textarea');
+    txt.innerHTML = text;
+    return txt.value;
+  };
+
   const fetchListings = useCallback(async () => {
     setLoading(true)
     try {
@@ -224,7 +231,7 @@ const ManageListings = () => {
                             </div>
                             <div>
                               <div className="font-black text-slate-800 line-clamp-1 text-[15px] group-hover:text-blue-600 transition-colors">
-                                {listing.title}
+                                {decodeHTMLEntities(listing.title)}
                               </div>
                               <div className="flex items-center gap-2 text-slate-400 text-[11px] font-bold uppercase tracking-widest mt-1">
                                 <MapPin className="w-3.5 h-3.5 text-rose-500" />
@@ -314,7 +321,7 @@ const ManageListings = () => {
                         />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-black text-slate-800 text-base line-clamp-1 leading-tight">{listing.title}</div>
+                        <div className="font-black text-slate-800 text-base line-clamp-1 leading-tight">{decodeHTMLEntities(listing.title)}</div>
                         <div className="flex items-center gap-1.5 text-slate-400 text-[10px] mt-1.5 uppercase tracking-widest font-black">
                           <MapPin className="w-3 h-3 text-rose-500" />
                           {listing.barangay}
