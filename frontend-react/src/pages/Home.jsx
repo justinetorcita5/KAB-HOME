@@ -72,7 +72,7 @@ const Home = () => {
   return (
     <div className="flex flex-col bg-slate-50 relative overflow-hidden">
       {/* Background Watermark */}
-      <div className="absolute inset-0 z-0 pointer-events-none flex items-center justify-center opacity-[0.03]">
+      <div className="absolute inset-0 z-0 pointer-events-none flex items-center justify-center opacity-[0.1]">
         <img src="/assets/Capstone_logo.png" className="w-[1200px] h-auto grayscale" alt="" />
       </div>
 

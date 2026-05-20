@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
     width: 200,
     height: 200,
     borderRadius: 100,
-    backgroundColor: 'rgba(37, 99, 235, 0.05)',
+    backgroundColor: 'rgba(37, 99, 235, 0.12)', // Increased from 0.05
   },
   heroBlur2: {
     position: 'absolute',
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
     width: 250,
     height: 250,
     borderRadius: 125,
-    backgroundColor: 'rgba(225, 29, 72, 0.03)',
+    backgroundColor: 'rgba(225, 29, 72, 0.15)', // Increased from 0.1
   },
   locationBadge: {
     flexDirection: 'row',

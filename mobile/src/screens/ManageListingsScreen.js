@@ -149,24 +149,38 @@ const ManageListingsScreen = ({ navigation }) => {
           style={styles.actionBtn} 
           onPress={() => navigation.navigate('ListingDetail', { listingId: item.id })}
         >
-          <Eye size={18} color="#64748b" />
+          <Eye size={16} color="#64748b" />
           <Text style={styles.actionText}>VIEW</Text>
         </TouchableOpacity>
+        
         <View style={styles.actionDivider} />
+        
+        <TouchableOpacity 
+          style={styles.actionBtn} 
+          onPress={() => navigation.navigate('AddListing', { listingId: item.id })}
+        >
+          <Edit2 size={16} color="#059669" />
+          <Text style={[styles.actionText, { color: '#059669' }]}>EDIT</Text>
+        </TouchableOpacity>
+
+        <View style={styles.actionDivider} />
+
         {item.status === 'archived' ? (
           <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'restore')}>
-            <RotateCcw size={18} color="#059669" />
-            <Text style={[styles.actionText, { color: '#059669' }]}>RESTORE</Text>
+            <RotateCcw size={16} color="#6366f1" />
+            <Text style={[styles.actionText, { color: '#6366f1' }]}>RESTORE</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'archive')}>
-            <Archive size={18} color="#f59e0b" />
+            <Archive size={16} color="#f59e0b" />
             <Text style={[styles.actionText, { color: '#f59e0b' }]}>ARCHIVE</Text>
           </TouchableOpacity>
         )}
+
         <View style={styles.actionDivider} />
+
         <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'delete')}>
-          <Trash2 size={18} color="#ef4444" />
+          <Trash2 size={16} color="#ef4444" />
           <Text style={[styles.actionText, { color: '#ef4444' }]}>DELETE</Text>
         </TouchableOpacity>
       </View>
@@ -272,7 +286,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    opacity: 0.03,
+    opacity: 0.1, // Increased visibility
     zIndex: -1,
   },
   watermark: {

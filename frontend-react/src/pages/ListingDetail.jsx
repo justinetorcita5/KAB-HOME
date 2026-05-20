@@ -76,8 +76,13 @@ const ListingDetail = () => {
   const images = listing.images && listing.images.length > 0 ? listing.images : ['kabhome.png']
 
   return (
-    <div className="min-h-screen bg-slate-50 py-20 px-4 md:px-8">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen bg-slate-50 py-20 px-4 md:px-8 relative overflow-hidden">
+      {/* Background Watermark */}
+      <div className="absolute inset-0 z-0 pointer-events-none flex items-center justify-center opacity-[0.1]">
+        <img src="/assets/Capstone_logo.png" className="w-[1000px] h-auto grayscale" alt="" />
+      </div>
+
+      <div className="max-w-7xl mx-auto relative z-10">
         <div className="flex flex-col xl:flex-row gap-12">
           {/* LEFT: Content */}
           <div className="flex-1 min-w-0">

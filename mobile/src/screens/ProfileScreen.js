@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    opacity: 0.03,
+    opacity: 0.1,
     zIndex: -1,
   },
   watermark: {

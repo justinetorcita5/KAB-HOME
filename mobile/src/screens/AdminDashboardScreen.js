@@ -177,14 +177,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
   },
   watermarkContainer: {
-    position: 'absolute',
-    top: 100,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    opacity: 0.03,
+    opacity: 0.1,
     zIndex: -1,
   },
   watermark: {

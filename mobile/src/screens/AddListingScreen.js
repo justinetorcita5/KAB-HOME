@@ -55,11 +55,14 @@ const PROPERTY_TYPES = [
   { id: 'bedspace', label: 'Bedspace' },
 ];
 
-const AddListingScreen = ({ navigation }) => {
+const AddListingScreen = ({ route, navigation }) => {
+  const listingId = route.params?.listingId;
+  const isEditing = !!listingId;
   const { user } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [barangays, setBarangays] = useState([]);
+  const [existingImages, setExistingImages] = useState([]); // Images already on server
   
   const [formData, setFormData] = useState({
     title: '',
@@ -76,9 +79,54 @@ const AddListingScreen = ({ navigation }) => {
     amenities: []
   });
 
-  const [images, setImages] = useState([]);
+  const [images, setImages] = useState([]); // New images to upload
   const [isAddingBarangay, setIsAddingBarangay] = useState(false);
   const [newBarangayName, setNewBarangayName] = useState('');
+
+  useEffect(() => {
+    const fetchBarangays = async () => {
+      try {
+        const res = await client.get('api/get-home-data.php');
+        if (res.data.success) setBarangays(res.data.barangays);
+      } catch (err) {
+        console.error('Failed to load barangays:', err);
+      }
+    };
+    fetchBarangays();
+
+    if (isEditing) {
+      const fetchListingData = async () => {
+        setLoading(true);
+        try {
+          const res = await client.get(`api/get-listing-edit-data.php?id=${listingId}`);
+          if (res.data.success) {
+            const l = res.data.listing;
+            setFormData({
+              title: l.title || '',
+              description: l.description || '',
+              type: l.type || '',
+              gender_preference: l.gender_preference || 'any',
+              price_min: l.price_min?.toString() || '',
+              price_max: l.price_max?.toString() || '',
+              available_slots: l.available_slots?.toString() || '1',
+              barangay_id: l.barangay_id?.toString() || '',
+              address: l.address || '',
+              latitude: l.latitude?.toString() || '9.9836',
+              longitude: l.longitude?.toString() || '122.8136',
+              amenities: typeof l.amenities === 'string' ? JSON.parse(l.amenities) : (l.amenities || [])
+            });
+            setExistingImages(res.data.images || []);
+          }
+        } catch (err) {
+          console.error('Failed to load listing for edit:', err);
+          Alert.alert('Error', 'Could not load listing details.');
+        } finally {
+          setLoading(false);
+        }
+      };
+      fetchListingData();
+    }
+  }, [listingId, isEditing]);
 
   const handleAddNewBarangay = async () => {
     if (!newBarangayName.trim()) return;
@@ -112,18 +160,6 @@ const AddListingScreen = ({ navigation }) => {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    const fetchBarangays = async () => {
-      try {
-        const res = await client.get('api/get-home-data.php');
-        if (res.data.success) setBarangays(res.data.barangays);
-      } catch (err) {
-        console.error('Failed to load barangays:', err);
-      }
-    };
-    fetchBarangays();
-  }, []);
 
   const pickImage = async () => {
     if (images.length >= 5) {
@@ -173,8 +209,36 @@ const AddListingScreen = ({ navigation }) => {
     return true;
   };
 
+  const removeExistingImage = async (imgId) => {
+    Alert.alert(
+      'Remove Image',
+      'Are you sure you want to remove this image?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Remove', 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await client.post('api/manage-listing-action.php', {
+                action: 'delete_image',
+                image_id: imgId,
+                listing_id: listingId
+              });
+              if (res.data.success) {
+                setExistingImages(prev => prev.filter(img => img.id !== imgId));
+              }
+            } catch (err) {
+              Alert.alert('Error', 'Failed to remove image');
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const handleSubmit = async () => {
-    if (images.length === 0) {
+    if (images.length === 0 && existingImages.length === 0) {
       Alert.alert('Missing Images', 'Please upload at least one image of your property.');
       return;
     }
@@ -192,33 +256,36 @@ const AddListingScreen = ({ navigation }) => {
         }
       });
 
+      if (isEditing) {
+        data.append('id', listingId);
+      }
+
       // Handle images for both Web and Mobile
       for (let i = 0; i < images.length; i++) {
         const image = images[i];
         if (Platform.OS === 'web') {
-          // On Web, we need to fetch the blob from the URI
           const response = await fetch(image.uri);
           const blob = await response.blob();
-          data.append('images[]', blob, `listing_${i}.jpg`);
+          data.append('images[]', blob, `listing_${Date.now()}_${i}.jpg`);
         } else {
-          // On Mobile, we use the URI object
           const uri = Platform.OS === 'ios' ? image.uri.replace('file://', '') : image.uri;
           data.append('images[]', {
             uri,
             type: 'image/jpeg',
-            name: `listing_${i}.jpg`,
+            name: `listing_${Date.now()}_${i}.jpg`,
           });
         }
       }
 
-      const res = await client.post('api/add-listing.php', data, {
+      const endpoint = isEditing ? 'api/update-listing.php' : 'api/add-listing.php';
+      const res = await client.post(endpoint, data, {
         headers: { 
           'Content-Type': 'multipart/form-data'
         }
       });
 
       if (res.data.success) {
-        Alert.alert('Success', 'Property submitted for review!', [
+        Alert.alert('Success', isEditing ? 'Listing updated successfully!' : 'Property submitted for review!', [
           { text: 'OK', onPress: () => navigation.navigate('ManageListings') }
         ]);
       } else {
@@ -424,15 +491,30 @@ const AddListingScreen = ({ navigation }) => {
           <View style={styles.stepContent}>
             <Text style={styles.label}>PROPERTY PHOTOS (MAX 5) *</Text>
             <View style={styles.imageGrid}>
+              {/* Existing Images */}
+              {existingImages.map((img, i) => (
+                <View key={`existing-${i}`} style={styles.imageContainer}>
+                  <Image 
+                    source={{ uri: `${BASE_URL}assets/uploads/${img.image_path.split('/').pop()}` }} 
+                    style={styles.previewImage} 
+                  />
+                  <TouchableOpacity style={styles.removeImgBtn} onPress={() => removeExistingImage(img.id)}>
+                    <X size={12} color="#fff" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              
+              {/* New Images */}
               {images.map((img, i) => (
-                <View key={i} style={styles.imageContainer}>
+                <View key={`new-${i}`} style={styles.imageContainer}>
                   <Image source={{ uri: img.uri }} style={styles.previewImage} />
                   <TouchableOpacity style={styles.removeImgBtn} onPress={() => removeImage(i)}>
                     <X size={12} color="#fff" />
                   </TouchableOpacity>
                 </View>
               ))}
-              {images.length < 5 && (
+              
+              {(images.length + existingImages.length) < 5 && (
                 <TouchableOpacity style={styles.uploadBtn} onPress={pickImage}>
                   <Upload size={24} color="#2563eb" />
                   <Text style={styles.uploadText}>UPLOAD</Text>

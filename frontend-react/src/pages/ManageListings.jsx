@@ -104,7 +104,7 @@ const ManageListings = () => {
       
       <div className="flex-1 flex flex-col min-w-0 lg:ml-72 overflow-y-auto h-screen relative">
         {/* Background Watermark */}
-        <div className="absolute inset-0 z-0 pointer-events-none flex items-center justify-center opacity-[0.03]">
+        <div className="absolute inset-0 z-0 pointer-events-none flex items-center justify-center opacity-[0.1]">
           <img src="/assets/Capstone_logo.png" className="w-[900px] h-auto grayscale" alt="" />
         </div>
 
