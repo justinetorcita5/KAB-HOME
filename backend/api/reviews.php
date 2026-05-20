@@ -6,9 +6,10 @@ $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? 'list';
 
 switch ($action) {
-    case 'list':   handleList(); break;
-    case 'create': if ($method === 'POST') handleCreate(); else respondError('Method not allowed', 405); break;
-    case 'delete': handleDelete((int)($_GET['id'] ?? 0)); break;
+    case 'list':     handleList(); break;
+    case 'list_all': handleListAll(); break;
+    case 'create':   if ($method === 'POST') handleCreate(); else respondError('Method not allowed', 405); break;
+    case 'delete':   handleDelete((int)($_GET['id'] ?? 0)); break;
     default: respondError('Invalid action', 404);
 }
 
@@ -16,10 +17,27 @@ function handleList() {
     $listingId = (int)($_GET['listing_id'] ?? $_GET['property_id'] ?? 0);
     if (!$listingId) respondError('Listing ID required.');
     $db = getMysqliDB();
-    $stmt = $db->prepare("SELECT r.*, u.name AS fullname, u.avatar FROM reviews r JOIN users u ON r.user_id = u.id WHERE r.listing_id = ? ORDER BY r.created_at DESC");
+    $stmt = $db->prepare("SELECT r.*, u.name AS fullname, u.avatar, l.title AS property_title 
+                          FROM reviews r 
+                          JOIN users u ON r.user_id = u.id 
+                          JOIN listings l ON r.listing_id = l.id
+                          WHERE r.listing_id = ? 
+                          ORDER BY r.created_at DESC");
     $stmt->bind_param('i', $listingId);
     $stmt->execute();
     $reviews = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    respondSuccess(['reviews' => $reviews]);
+}
+
+function handleListAll() {
+    requireAuth(['admin']);
+    $db = getMysqliDB();
+    $sql = "SELECT r.*, u.name AS fullname, u.avatar, l.title AS property_title 
+            FROM reviews r 
+            JOIN users u ON r.user_id = u.id 
+            JOIN listings l ON r.listing_id = l.id
+            ORDER BY r.created_at DESC";
+    $reviews = $db->query($sql)->fetch_all(MYSQLI_ASSOC);
     respondSuccess(['reviews' => $reviews]);
 }
 

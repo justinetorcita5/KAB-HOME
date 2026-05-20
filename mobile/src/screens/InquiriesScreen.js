@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl, Image, Dimensions } from 'react-native';
-import { MessageSquare, Calendar, ChevronRight, Inbox, ArrowRight } from 'lucide-react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl, Image, Dimensions, Modal, ScrollView, Alert, Linking } from 'react-native';
+import { MessageSquare, Calendar, ChevronRight, Inbox, ArrowRight, Trash2, CheckCircle, User, Phone, Mail, X } from 'lucide-react-native';
 import client, { BASE_URL } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { BlurView } from 'expo-blur';
@@ -11,23 +11,101 @@ const InquiriesScreen = ({ navigation }) => {
   const [inquiries, setInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const { user } = useAuth();
+  const [selectedInquiry, setSelectedInquiry] = useState(null);
+  const [isDetailVisible, setIsDetailVisible] = useState(false);
+  const { user, fetchNewInquiryCount } = useAuth();
 
   const fetchInquiries = async (isRefreshing = false) => {
     if (isRefreshing) setRefreshing(true);
     try {
       const response = await client.get('api/get-inquiries.php');
-      if (response.data.success) {
-        setInquiries(response.data.inquiries);
+      
+      let data = response.data;
+      // Handle PHP notices/warnings that might be prepended to the JSON
+      if (typeof data === 'string' && data.includes('{"success"')) {
+        try {
+          const jsonPart = data.substring(data.indexOf('{"success"'));
+          data = JSON.parse(jsonPart);
+        } catch (e) {
+          console.error('Failed to parse cleaned JSON:', e);
+        }
+      }
+
+      if (data.success) {
+        setInquiries(data.inquiries);
+        // Refresh global notification count
+        fetchNewInquiryCount();
+      } else {
+        console.warn('API returned success false:', data);
       }
     } catch (error) {
-      if (error.response?.status !== 401) {
-        console.error('Error fetching inquiries:', error);
-      }
+      console.error('Full inquiry fetch error:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
+  };
+
+  const handleAction = async (inquiryId, action) => {
+    try {
+      const response = await client.post('api/manage-inquiry-action.php', {
+        inquiry_id: inquiryId,
+        action: action
+      });
+      
+      let data = response.data;
+      // Handle PHP notices/warnings prepended to JSON
+      if (typeof data === 'string' && data.includes('{"success"')) {
+        try {
+          data = JSON.parse(data.substring(data.indexOf('{"success"')));
+        } catch (e) {
+          console.error('Action parse error:', e);
+        }
+      }
+
+      if (data.success) {
+        // Update local state instead of full fetch for smoother UI
+        setInquiries(prev => prev.map(inq => 
+          inq.id === inquiryId ? { ...inq, status: action === 'read' ? 'read' : inq.status } : inq
+        ));
+        if (action === 'delete') {
+          setInquiries(prev => prev.filter(inq => inq.id !== inquiryId));
+        }
+        
+        // Also refresh global count after action
+        fetchNewInquiryCount();
+      } else {
+        Alert.alert('Error', data.error || 'Action failed');
+      }
+    } catch (error) {
+      console.error(`Inquiry ${action} error:`, error);
+      Alert.alert('Error', 'Something went wrong');
+    }
+  };
+
+  const openInquiryDetail = (inquiry) => {
+    setSelectedInquiry(inquiry);
+    setIsDetailVisible(true);
+    
+    // Automatic mark as read for landlords/admins
+    if (inquiry.status === 'new' && (user?.role === 'landlord' || user?.role === 'admin' || user?.role === 'owner')) {
+      handleAction(inquiry.id, 'read');
+    }
+  };
+
+  const confirmDelete = (inquiryId) => {
+    Alert.alert(
+      'Delete Inquiry',
+      'Are you sure you want to delete this inquiry? This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Delete', 
+          style: 'destructive',
+          onPress: () => handleAction(inquiryId, 'delete')
+        }
+      ]
+    );
   };
 
   useEffect(() => {
@@ -54,36 +132,83 @@ const InquiriesScreen = ({ navigation }) => {
       year: 'numeric'
     });
 
+    const isLandlordView = user?.role === 'landlord' || user?.role === 'admin' || user?.role === 'owner';
+
     return (
-      <TouchableOpacity 
-        style={styles.card}
-        onPress={() => navigation.navigate('ListingDetail', { listingId: item.listing_id })}
-        activeOpacity={0.8}
-      >
-        <View style={styles.cardHeader}>
-          <View style={styles.titleContainer}>
-            <Text style={styles.listingTitle} numberOfLines={1}>{item.listing_title}</Text>
-            <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
-              <Text style={[styles.statusText, { color: statusStyle.text }]}>{statusStyle.label}</Text>
+      <View style={styles.card}>
+        <TouchableOpacity 
+          style={styles.cardMain}
+          onPress={() => openInquiryDetail(item)}
+          activeOpacity={0.8}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.titleContainer}>
+              <Text style={styles.listingTitle} numberOfLines={1}>{item.listing_title}</Text>
+              <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
+                <Text style={[styles.statusText, { color: statusStyle.text }]}>{statusStyle.label}</Text>
+              </View>
             </View>
           </View>
-        </View>
 
-        <View style={styles.messageBox}>
-          <Text style={styles.message} numberOfLines={3}>"{item.message}"</Text>
-        </View>
+          {isLandlordView && (
+            <View style={styles.senderCard}>
+              <View style={styles.senderHeader}>
+                <User size={14} color="#64748b" />
+                <Text style={styles.senderLabel}>SENDER DETAILS</Text>
+              </View>
+              <Text style={styles.senderName}>{item.name}</Text>
+              <View style={styles.senderContactRow}>
+                <View style={styles.contactItem}>
+                  <Phone size={12} color="#94a3b8" />
+                  <Text style={styles.contactText}>{item.phone}</Text>
+                </View>
+                <View style={styles.contactItem}>
+                  <Mail size={12} color="#94a3b8" />
+                  <Text style={styles.contactText}>{item.email}</Text>
+                </View>
+              </View>
+            </View>
+          )}
 
-        <View style={styles.cardFooter}>
-          <View style={styles.dateContainer}>
-            <Calendar size={12} color="#94a3b8" />
-            <Text style={styles.dateText}>{date.toUpperCase()}</Text>
+          <View style={styles.messageBox}>
+            <View style={styles.messageHeader}>
+              <MessageSquare size={14} color="#64748b" />
+              <Text style={styles.messageLabel}>MESSAGE</Text>
+            </View>
+            <Text style={styles.message} numberOfLines={3}>"{item.message}"</Text>
           </View>
-          <View style={styles.actionLink}>
-            <Text style={styles.actionLinkText}>VIEW PROPERTY</Text>
-            <ArrowRight size={12} color="#2563eb" />
+
+          <View style={styles.cardFooter}>
+            <View style={styles.dateContainer}>
+              <Calendar size={12} color="#94a3b8" />
+              <Text style={styles.dateText}>{date.toUpperCase()}</Text>
+            </View>
+            <View style={styles.actionLink}>
+              <Text style={styles.actionLinkText}>VIEW PROPERTY</Text>
+              <ArrowRight size={12} color="#2563eb" />
+            </View>
           </View>
+        </TouchableOpacity>
+
+        <View style={styles.quickActions}>
+          {item.status === 'new' && (user?.role === 'landlord' || user?.role === 'admin') && (
+            <TouchableOpacity 
+              style={[styles.quickActionBtn, styles.readBtn]}
+              onPress={() => handleAction(item.id, 'read')}
+            >
+              <CheckCircle size={16} color="#16a34a" />
+              <Text style={[styles.quickActionText, { color: '#16a34a' }]}>MARK AS READ</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity 
+            style={[styles.quickActionBtn, styles.deleteBtn]}
+            onPress={() => confirmDelete(item.id)}
+          >
+            <Trash2 size={16} color="#ef4444" />
+            <Text style={[styles.quickActionText, { color: '#ef4444' }]}>DELETE</Text>
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -128,6 +253,96 @@ const InquiriesScreen = ({ navigation }) => {
           </View>
         }
       />
+
+      {/* Inquiry Detail Modal */}
+      <Modal
+        visible={isDetailVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsDetailVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>INQUIRY DETAILS</Text>
+              <TouchableOpacity onPress={() => setIsDetailVisible(false)}>
+                <X size={24} color="#1e293b" />
+              </TouchableOpacity>
+            </View>
+
+            {selectedInquiry && (
+              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+                {/* Property Section */}
+                <TouchableOpacity 
+                  style={styles.modalPropertyCard}
+                  onPress={() => {
+                    setIsDetailVisible(false);
+                    navigation.navigate('ListingDetail', { listingId: selectedInquiry.listing_id });
+                  }}
+                >
+                  <View style={styles.propertyInfo}>
+                    <Text style={styles.propertyLabel}>PROPERTY</Text>
+                    <Text style={styles.propertyTitle}>{selectedInquiry.listing_title}</Text>
+                  </View>
+                  <ChevronRight size={20} color="#2563eb" />
+                </TouchableOpacity>
+
+                {/* Sender Section */}
+                <View style={styles.modalSection}>
+                  <Text style={styles.modalSectionTitle}>SENDER INFORMATION</Text>
+                  <View style={styles.detailRow}>
+                    <User size={18} color="#94a3b8" />
+                    <View>
+                      <Text style={styles.detailLabel}>NAME</Text>
+                      <Text style={styles.detailValue}>{selectedInquiry.name}</Text>
+                    </View>
+                  </View>
+                  
+                  <TouchableOpacity 
+                    style={styles.detailRow}
+                    onPress={() => Linking.openURL(`tel:${selectedInquiry.phone}`)}
+                  >
+                    <Phone size={18} color="#94a3b8" />
+                    <View>
+                      <Text style={styles.detailLabel}>PHONE</Text>
+                      <Text style={[styles.detailValue, { color: '#2563eb' }]}>{selectedInquiry.phone}</Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity 
+                    style={styles.detailRow}
+                    onPress={() => Linking.openURL(`mailto:${selectedInquiry.email}`)}
+                  >
+                    <Mail size={18} color="#94a3b8" />
+                    <View>
+                      <Text style={styles.detailLabel}>EMAIL</Text>
+                      <Text style={[styles.detailValue, { color: '#2563eb' }]}>{selectedInquiry.email}</Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Message Section */}
+                <View style={styles.modalSection}>
+                  <Text style={styles.modalSectionTitle}>MESSAGE</Text>
+                  <View style={styles.modalMessageBox}>
+                    <Text style={styles.modalMessage}>{selectedInquiry.message}</Text>
+                  </View>
+                  <Text style={styles.modalDate}>Sent on {new Date(selectedInquiry.created_at).toLocaleString()}</Text>
+                </View>
+
+                <View style={styles.modalFooter}>
+                  <TouchableOpacity 
+                    style={styles.closeBtn}
+                    onPress={() => setIsDetailVisible(false)}
+                  >
+                    <Text style={styles.closeBtnText}>CLOSE</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -169,7 +384,6 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#fff',
     borderRadius: 32,
-    padding: 24,
     marginBottom: 20,
     borderWidth: 1,
     borderColor: '#f1f5f9',
@@ -178,6 +392,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 30,
     elevation: 5,
+    overflow: 'hidden',
+  },
+  cardMain: {
+    padding: 24,
   },
   cardHeader: {
     marginBottom: 20,
@@ -206,6 +424,59 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
+  },
+  senderCard: {
+    backgroundColor: '#eff6ff',
+    padding: 16,
+    borderRadius: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+  },
+  senderHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  senderLabel: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#1e40af',
+    letterSpacing: 1,
+  },
+  senderName: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#1e3a8a',
+    marginBottom: 8,
+    textTransform: 'uppercase',
+  },
+  senderContactRow: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+  contactItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  contactText: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '700',
+  },
+  messageHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  messageLabel: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#64748b',
+    letterSpacing: 1,
   },
   messageBox: {
     backgroundColor: '#f8fafc',
@@ -248,13 +519,39 @@ const styles = StyleSheet.create({
     backgroundColor: '#eff6ff',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 100,
+    borderRadius: 12,
   },
   actionLinkText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '900',
     color: '#2563eb',
     letterSpacing: 1,
+  },
+  quickActions: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    backgroundColor: '#fafafa',
+  },
+  quickActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    gap: 8,
+  },
+  quickActionText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  readBtn: {
+    borderRightWidth: 1,
+    borderRightColor: '#f1f5f9',
+  },
+  deleteBtn: {
+    // No extra style needed
   },
   empty: {
     padding: 40,
@@ -314,6 +611,117 @@ const styles = StyleSheet.create({
     fontSize: 12,
     letterSpacing: 2,
     textTransform: 'uppercase',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#fff', 
+    borderTopLeftRadius: 40,
+    borderTopRightRadius: 40,
+    padding: 24,
+    maxHeight: '90%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 32,
+  },
+  modalTitle: {
+    fontSize: 12,
+    fontWeight: '900', 
+    color: '#0f172a',
+    letterSpacing: 2,
+  },
+  modalPropertyCard: {
+    backgroundColor: '#f8fafc',
+    padding: 20,
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 32,
+    borderWidth: 1, 
+    borderColor: '#f1f5f9',
+  },
+  propertyLabel: {
+    fontSize: 9,
+    fontWeight: '900', 
+    color: '#94a3b8',
+    letterSpacing: 1.5,
+    marginBottom: 4,
+  },
+  propertyTitle: {
+    fontSize: 16, 
+    fontWeight: '900',
+    color: '#1e293b',
+    textTransform: 'uppercase',
+  },
+  modalSection: {
+    marginBottom: 32,
+  },
+  modalSectionTitle: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#94a3b8',
+    letterSpacing: 1.5,
+    marginBottom: 20,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginBottom: 16,
+  },
+  detailLabel: {
+    fontSize: 9,
+    fontWeight: '900', 
+    color: '#94a3b8',
+    letterSpacing: 1,
+  },
+  detailValue: {
+    fontSize: 14,
+    fontWeight: '700', 
+    color: '#1e293b',
+  },
+  modalMessageBox: {
+    backgroundColor: '#eff6ff',
+    padding: 24,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+  },
+  modalMessage: {
+    fontSize: 15,
+    color: '#1e40af',
+    lineHeight: 24, 
+    fontWeight: '600',
+  },
+  modalDate: {
+    fontSize: 11, 
+    color: '#94a3b8',
+    marginTop: 12, 
+    fontWeight: '600',
+  },
+  modalFooter: {
+    marginTop: 16,
+    marginBottom: 32,
+  },
+  closeBtn: {
+    height: 64,
+    backgroundColor: '#1e293b',
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center', 
+  },
+  closeBtnText: {
+    color: '#fff', 
+    fontSize: 12, 
+    fontWeight: '900', 
+    letterSpacing: 2,
   },
 });
 

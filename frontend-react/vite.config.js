@@ -16,11 +16,11 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/backend': {
-        target: 'http://127.0.0.1/kab-home-109-project-practice',
+        target: 'http://127.0.0.1/kab-home-109-project-final',
         changeOrigin: true,
       },
       '/assets': {
-        target: 'http://127.0.0.1/kab-home-109-project-practice',
+        target: 'http://127.0.0.1/kab-home-109-project-final',
         changeOrigin: true,
       },
     },

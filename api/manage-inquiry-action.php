@@ -13,7 +13,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Unauthorized']);
@@ -21,6 +23,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $userId = $_SESSION['user_id'];
+$userRole = $_SESSION['user_role'] ?? '';
 $db = getDB();
 
 $data = json_decode(file_get_contents('php://input'), true);
@@ -34,17 +37,35 @@ if (!$inquiryId || !$action) {
 }
 
 try {
-    // Verify ownership (landlord)
-    $stmt = $db->prepare("SELECT id FROM inquiries WHERE id = ? AND landlord_id = ?");
-    $stmt->execute([$inquiryId, $userId]);
-    if (!$stmt->fetch()) {
+    // Verify ownership
+    $stmt = $db->prepare("SELECT sender_id, landlord_id FROM inquiries WHERE id = ?");
+    $stmt->execute([$inquiryId]);
+    $inquiry = $stmt->fetch();
+
+    if (!$inquiry) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Inquiry not found']);
+        exit();
+    }
+
+    $isOwner = ($inquiry['landlord_id'] == $userId);
+    $isSender = ($inquiry['sender_id'] == $userId);
+    $isAdmin = ($userRole === 'admin');
+
+    if (!$isOwner && !$isSender && !$isAdmin) {
         http_response_code(403);
         echo json_encode(['success' => false, 'error' => 'Unauthorized access to inquiry']);
         exit();
     }
 
-    if (in_array($action, ['read', 'replied', 'new'])) {
-        $db->prepare("UPDATE inquiries SET status = ? WHERE id = ? AND landlord_id = ?")->execute([$action, $inquiryId, $userId]);
+    if ($action === 'delete') {
+        $db->prepare("DELETE FROM inquiries WHERE id = ?")->execute([$inquiryId]);
+        $message = "Inquiry deleted successfully.";
+    } elseif (in_array($action, ['read', 'replied', 'new'])) {
+        if (!$isOwner && !$isAdmin) {
+            throw new Exception('Only landlords or admins can change inquiry status');
+        }
+        $db->prepare("UPDATE inquiries SET status = ? WHERE id = ?")->execute([$action, $inquiryId]);
         $message = "Inquiry marked as $action.";
     } else {
         throw new Exception('Invalid action');

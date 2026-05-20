@@ -7,6 +7,28 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [newInquiryCount, setNewInquiryCount] = useState(0);
+
+  const fetchNewInquiryCount = async () => {
+    if (!user) return;
+    try {
+      const res = await client.get('api/get-new-inquiry-count.php');
+      if (res.data.success) {
+        setNewInquiryCount(res.data.count);
+      }
+    } catch (err) {
+      console.error('Failed to fetch new inquiry count:', err);
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      fetchNewInquiryCount();
+      // Polling every 60 seconds
+      const interval = setInterval(fetchNewInquiryCount, 60000);
+      return () => clearInterval(interval);
+    }
+  }, [user]);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -83,7 +105,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, newInquiryCount, fetchNewInquiryCount }}>
       {children}
     </AuthContext.Provider>
   );

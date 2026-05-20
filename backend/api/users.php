@@ -9,6 +9,7 @@ switch ($action) {
     case 'list':          handleList(); break;
     case 'update':        if ($method === 'POST') handleUpdate(); else respondError('Method not allowed', 405); break;
     case 'toggle':        handleToggle((int)($_GET['id'] ?? 0)); break;
+    case 'toggle_status': handleToggle((int)($_GET['id'] ?? 0)); break;
     case 'notifications': handleNotifications(); break;
     case 'read_notif':    handleReadNotif(); break;
     case 'dashboard':     handleDashboard(); break;
@@ -17,7 +18,7 @@ switch ($action) {
 
 function handleList() {
     $user = requireAuth(['admin']);
-    $db = getDB();
+    $db = getMysqliDB();
     $role = sanitize($_GET['role'] ?? '');
     $sql = "SELECT id, name, email, phone, role, is_verified, is_banned, created_at FROM users";
     if ($role) {
@@ -30,13 +31,19 @@ function handleList() {
         $sql .= " ORDER BY created_at DESC";
         $users = $db->query($sql)->fetch_all(MYSQLI_ASSOC);
     }
+    
+    // Add is_active for frontend compatibility
+    foreach ($users as &$u) {
+        $u['is_active'] = !$u['is_banned'];
+    }
+    
     respondSuccess(['users' => $users]);
 }
 
 function handleUpdate() {
     $user = requireAuth();
     $data = getRequestBody();
-    $db = getDB();
+    $db = getMysqliDB();
 
     $fields = [];
     $params = [];
@@ -63,9 +70,13 @@ function handleUpdate() {
 }
 
 function handleToggle($id) {
+    if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $data = getRequestBody();
+        $id = $data['user_id'] ?? $data['id'] ?? null;
+    }
     if (!$id) respondError('User ID required.');
     requireAuth(['admin']);
-    $db = getDB();
+    $db = getMysqliDB();
     $stmt = $db->prepare("UPDATE users SET is_banned = NOT is_banned WHERE id = ?");
     $stmt->bind_param('i', $id);
     $stmt->execute();
@@ -74,7 +85,7 @@ function handleToggle($id) {
 
 function handleNotifications() {
     $user = requireAuth();
-    $db = getDB();
+    $db = getMysqliDB();
     $stmt = $db->prepare("SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20");
     $stmt->bind_param('i', $user['id']);
     $stmt->execute();
@@ -87,7 +98,7 @@ function handleNotifications() {
 
 function handleReadNotif() {
     $user = requireAuth();
-    $db = getDB();
+    $db = getMysqliDB();
     $stmt = $db->prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ?");
     $stmt->bind_param('i', $user['id']);
     $stmt->execute();

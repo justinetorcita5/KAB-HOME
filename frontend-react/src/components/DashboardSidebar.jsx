@@ -10,7 +10,9 @@ import {
   LogOut,
   Building,
   User,
-  ShieldCheck
+  ShieldCheck,
+  Star,
+  TrendingUp
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 
@@ -36,6 +38,9 @@ const DashboardSidebar = ({ isOpen, onClose }) => {
     // Admin Specific
     { icon: Building, label: 'All Listings', path: '/admin/listings', id: 'admin-listings', hidden: !isAdmin },
     { icon: User, label: 'Manage Users', path: '/admin/users', id: 'admin-users', hidden: !isAdmin },
+    { icon: Mail, label: 'All Inquiries', path: '/admin/inquiries', id: 'admin-inquiries', hidden: !isAdmin },
+    { icon: Star, label: 'All Reviews', path: '/admin/reviews', id: 'admin-reviews', hidden: !isAdmin },
+    { icon: TrendingUp, label: 'System Reports', path: '/admin/reports', id: 'admin-reports', hidden: !isAdmin },
     
     // Common Section
     { label: 'Property', type: 'label' },

@@ -29,8 +29,12 @@ const ProfileScreen = ({ navigation }) => {
   };
 
   const isLandlord = user?.role === 'landlord' || user?.role === 'owner';
+  const isAdmin = user?.role === 'admin';
 
   const menuItems = [
+    ...(isAdmin ? [
+      { icon: <ShieldCheck size={20} color="#2563eb" />, label: 'ADMIN PANEL', subtitle: 'Platform Management', onPress: () => navigation.navigate('Admin') },
+    ] : []),
     ...(isLandlord ? [
       { icon: <LayoutDashboard size={20} color="#2563eb" />, label: 'DASHBOARD', subtitle: 'Overview & Statistics', onPress: () => navigation.navigate('Dashboard') },
       { icon: <Building size={20} color="#2563eb" />, label: 'MANAGE LISTINGS', subtitle: 'Edit & Add Properties', onPress: () => navigation.navigate('ManageListings') },

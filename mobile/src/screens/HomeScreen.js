@@ -26,6 +26,7 @@ const HomeScreen = ({ navigation }) => {
   const [homeData, setHomeData] = useState({
     stats: { listings: 0, barangays: 0, inquiries: 0 },
     barangays: [],
+    featured: [],
     reviews: []
   });
   const [filters, setFilters] = useState({
@@ -43,6 +44,7 @@ const HomeScreen = ({ navigation }) => {
         setHomeData({
           stats: res.data.stats || { listings: 0, barangays: 0, inquiries: 0 },
           barangays: res.data.barangays || [],
+          featured: res.data.featured || [],
           reviews: res.data.reviews || []
         });
       }
@@ -207,10 +209,30 @@ const HomeScreen = ({ navigation }) => {
             <Text style={styles.sectionTitle}>FEATURED LISTINGS</Text>
             <Text style={styles.sectionSubtitle}>Handpicked premium stays</Text>
           </View>
-          <TouchableOpacity onPress={() => navigation.navigate('Main', { screen: 'Inquiries' })}>
+          <TouchableOpacity onPress={() => {
+            setFilters(prev => ({ ...prev, sort: 'featured' }));
+            fetchListings();
+          }}>
             <Text style={styles.viewAllBtn}>VIEW ALL</Text>
           </TouchableOpacity>
         </View>
+
+        {homeData.featured.length > 0 && (
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false} 
+            contentContainerStyle={styles.featuredScroll}
+          >
+            {homeData.featured.map((item) => (
+              <View key={item.id} style={styles.featuredCardWrapper}>
+                <ListingCard 
+                  listing={item} 
+                  onPress={() => navigation.navigate('ListingDetail', { listingId: item.id })}
+                />
+              </View>
+            ))}
+          </ScrollView>
+        )}
       </View>
     </View>
   );
@@ -578,12 +600,21 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
     color: '#2563eb',
-    letterSpacing: 2,
+    letterSpacing: 1.5,
     textTransform: 'uppercase',
     backgroundColor: '#eff6ff',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 100,
+  },
+  featuredScroll: {
+    paddingRight: 24,
+    gap: 20,
+    paddingBottom: 20,
+    marginTop: 10,
+  },
+  featuredCardWrapper: {
+    width: width * 0.85,
   },
   howScroll: {
     gap: 16,

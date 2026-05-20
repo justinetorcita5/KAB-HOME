@@ -10,32 +10,56 @@ require_once __DIR__ . '/../includes/functions.php';
 
 $db = getDB();
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 $currentUserId = $_SESSION['user_id'] ?? 0;
 
 $id = (int)($_GET['id'] ?? 0);
 
 if ($id <= 0) {
-    echo json_encode(['success' => false, 'message' => 'Invalid listing ID']);
+    echo json_encode([
+        'success' => false, 
+        'message' => 'Invalid listing ID',
+        'debug_id' => $_GET['id'] ?? 'null'
+    ]);
     exit;
 }
 
 // Increment views
-$db->prepare("UPDATE listings SET views = views + 1 WHERE id = ?")->execute([$id]);
+try {
+    $db->prepare("UPDATE listings SET views = views + 1 WHERE id = ?")->execute([$id]);
+} catch (Exception $e) {
+    // Ignore view increment errors
+}
 
-// Get listing details
+// Get listing details - Use LEFT JOIN to be more robust
 $stmt = $db->prepare("
     SELECT l.*, u.name as landlord_name, u.phone as landlord_phone, u.is_verified as landlord_verified,
            (SELECT COUNT(*) FROM favorites WHERE user_id = ? AND listing_id = l.id) as is_favorited
     FROM listings l
-    JOIN users u ON l.user_id = u.id
-    WHERE l.id = ? AND l.status = 'approved'
+    LEFT JOIN users u ON l.user_id = u.id
+    WHERE l.id = ?
 ");
 $stmt->execute([$currentUserId, $id]);
 $listing = $stmt->fetch();
 
 if (!$listing) {
-    echo json_encode(['success' => false, 'message' => 'Listing not found']);
+    echo json_encode([
+        'success' => false, 
+        'message' => 'Listing not found in database',
+        'received_id' => $id
+    ]);
+    exit;
+}
+
+// Check status separately to give better error
+if ($listing['status'] !== 'approved') {
+    echo json_encode([
+        'success' => false, 
+        'message' => 'This listing is pending approval',
+        'status' => $listing['status']
+    ]);
     exit;
 }
 

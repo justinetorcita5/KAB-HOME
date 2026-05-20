@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Image, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity, Linking, Share, Modal, TextInput, Alert, Dimensions, Platform } from 'react-native';
-import { MapPin, Star, Heart, Share2, Phone, MessageSquare, CheckCircle2, X, Info, Navigation, ExternalLink, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react-native';
+import { MapPin, Star, Heart, Share2, Phone, MessageSquare, CheckCircle2, X, Info, Navigation, ExternalLink, ChevronLeft, ChevronRight, MessageCircle, AlertCircle } from 'lucide-react-native';
 import client, { BASE_URL } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -9,10 +9,12 @@ import { BlurView } from 'expo-blur';
 const { width } = Dimensions.get('window');
 
 const ListingDetailScreen = ({ route, navigation }) => {
-  const { listingId } = route.params;
+  const { listingId, id } = route.params;
+  const targetId = listingId || id;
   const { user } = useAuth();
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [isFavorited, setIsFavorited] = useState(false);
   const [showInquiry, setShowInquiry] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -27,20 +29,43 @@ const ListingDetailScreen = ({ route, navigation }) => {
 
   useEffect(() => {
     const fetchDetail = async () => {
+      setLoading(true);
+      setError(null);
+      const url = `api/get-listing-detail.php?id=${targetId}`;
       try {
-        const res = await client.get(`api/get-listing-detail.php?id=${listingId}`);
-        if (res.data.success) {
-          setListing(res.data.listing);
-          setIsFavorited(!!res.data.listing.is_favorited);
+        const res = await client.get(url);
+        
+        // Handle PHP notices/warnings that might be prepended to the JSON
+        let data = res.data;
+        if (typeof data === 'string' && data.includes('{"success"')) {
+          try {
+            const jsonPart = data.substring(data.indexOf('{"success"'));
+            data = JSON.parse(jsonPart);
+          } catch (e) {
+            console.error('Failed to parse cleaned JSON:', e);
+          }
+        }
+
+        if (data.success) {
+          setListing(data.listing);
+          setIsFavorited(!!data.listing.is_favorited);
+        } else {
+          setError(data.message || 'Listing not found');
         }
       } catch (err) {
         console.error('Error fetching detail:', err);
+        setError('Connection error. Please check your network.');
       } finally {
         setLoading(false);
       }
     };
-    fetchDetail();
-  }, [listingId]);
+    if (targetId) {
+      fetchDetail();
+    } else {
+      setError('Invalid listing ID');
+      setLoading(false);
+    }
+  }, [targetId]);
 
   const handleCall = () => {
     if (listing?.landlord_phone) {
@@ -48,10 +73,31 @@ const ListingDetailScreen = ({ route, navigation }) => {
     }
   };
 
+  const handleDirections = () => {
+    if (listing?.latitude && listing?.longitude) {
+      const url = Platform.select({
+        ios: `http://maps.apple.com/?daddr=${listing.latitude},${listing.longitude}`,
+        android: `google.navigation:q=${listing.latitude},${listing.longitude}`,
+      });
+      Linking.openURL(url || `https://www.google.com/maps/dir/?api=1&destination=${listing.latitude},${listing.longitude}`);
+    } else {
+      Alert.alert('Error', 'Location coordinates not available for this property.');
+    }
+  };
+
+  const handleGoogleMaps = () => {
+    if (listing?.latitude && listing?.longitude) {
+      const url = `https://www.google.com/maps/search/?api=1&query=${listing.latitude},${listing.longitude}`;
+      Linking.openURL(url);
+    } else {
+      Alert.alert('Error', 'Location coordinates not available for this property.');
+    }
+  };
+
   const toggleFavorite = async () => {
     try {
       const res = await client.post('api/toggle-favorite.php', {
-        listing_id: listingId,
+        listing_id: targetId,
         csrf_token: user?.csrf_token
       });
       if (res.data.success) {
@@ -82,7 +128,7 @@ const ListingDetailScreen = ({ route, navigation }) => {
     try {
       const payload = {
         ...inquiryData,
-        listing_id: listingId,
+        listing_id: targetId,
         csrf_token: user?.csrf_token
       };
       const res = await client.post('api/submit-inquiry.php', payload);
@@ -109,10 +155,17 @@ const ListingDetailScreen = ({ route, navigation }) => {
     );
   }
 
-  if (!listing) {
+  if (error || !listing) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorText}>Listing not found</Text>
+        <AlertCircle size={48} color="#ef4444" style={{ marginBottom: 16 }} />
+        <Text style={styles.errorText}>{error || 'Listing not found'}</Text>
+        <TouchableOpacity 
+          style={{ marginTop: 24, paddingHorizontal: 20, paddingVertical: 10, backgroundColor: '#2563eb', borderRadius: 12 }}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>GO BACK</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -266,10 +319,12 @@ const ListingDetailScreen = ({ route, navigation }) => {
             </View>
             
             <View style={styles.landlordActions}>
-              <TouchableOpacity style={styles.inquiryBtn} onPress={() => setShowInquiry(true)}>
-                <MessageCircle size={18} color="#fff" />
-                <Text style={styles.inquiryBtnText}>SEND INQUIRY</Text>
-              </TouchableOpacity>
+              {user?.role !== 'admin' && (
+                <TouchableOpacity style={styles.inquiryBtn} onPress={() => setShowInquiry(true)}>
+                  <MessageCircle size={18} color="#fff" />
+                  <Text style={styles.inquiryBtnText}>SEND INQUIRY</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity style={styles.phoneBtn} onPress={handleCall}>
                 <Phone size={18} color="#059669" />
                 <Text style={styles.phoneBtnText}>{listing.landlord_phone}</Text>
@@ -284,11 +339,11 @@ const ListingDetailScreen = ({ route, navigation }) => {
             </View>
             <Text style={styles.locationCardTitle}>LOCATION HUB</Text>
             <View style={styles.locationActions}>
-              <TouchableOpacity style={styles.directionBtn}>
+              <TouchableOpacity style={styles.directionBtn} onPress={handleDirections}>
                 <Navigation size={18} color="#fff" />
                 <Text style={styles.directionBtnText}>GET DIRECTIONS</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.mapsBtn}>
+              <TouchableOpacity style={styles.mapsBtn} onPress={handleGoogleMaps}>
                 <ExternalLink size={18} color="#2563eb" />
                 <Text style={styles.mapsBtnText}>GOOGLE MAPS</Text>
               </TouchableOpacity>

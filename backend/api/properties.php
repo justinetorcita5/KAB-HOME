@@ -14,7 +14,9 @@ switch ($action) {
     case 'update':   if ($method === 'POST' || $method === 'PUT') handleUpdate($id); else respondError('Method not allowed', 405); break;
     case 'delete':   if ($method === 'DELETE' || $method === 'POST') handleDelete($id); else respondError('Method not allowed', 405); break;
     case 'mine':     handleMine(); break;
+    case 'list_all': handleListAll(); break;
     case 'approve':  handleApprove($id); break;
+    case 'reject':   handleReject($id); break;
     case 'barangays': handleBarangays(); break;
     case 'save':     handleSave($id); break;
     case 'saved':    handleSaved(); break;
@@ -279,15 +281,31 @@ function handleMine() {
     respondSuccess(['properties' => $properties]);
 }
 
+function handleListAll() {
+    requireAuth(['admin']);
+    $db = getMysqliDB();
+
+    $sql = buildPropertySelect() . " ORDER BY p.created_at DESC";
+    $properties = $db->query($sql)->fetch_all(MYSQLI_ASSOC);
+
+    foreach ($properties as &$row) {
+        $row['amenities'] = json_decode($row['amenities'] ?? '[]', true);
+        $row['price'] = $row['price_min'];
+    }
+    respondSuccess(['properties' => $properties]);
+}
+
 function handleApprove($id) {
+    if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $data = getRequestBody();
+        $id = $data['id'] ?? null;
+    }
     if (!$id) respondError('Listing ID required.');
     $user = requireAuth(['admin']);
     $db = getMysqliDB();
 
-    $approve = (int)($_GET['approve'] ?? 1);
-    $status = $approve ? 'approved' : 'pending';
-    $updStmt = $db->prepare("UPDATE listings SET status = ? WHERE id = ?");
-    $updStmt->bind_param('si', $status, $id);
+    $updStmt = $db->prepare("UPDATE listings SET status = 'approved' WHERE id = ?");
+    $updStmt->bind_param('i', $id);
     $updStmt->execute();
 
     $propStmt = $db->prepare("SELECT user_id, title FROM listings WHERE id = ?");
@@ -295,11 +313,34 @@ function handleApprove($id) {
     $propStmt->execute();
     $prop = $propStmt->get_result()->fetch_assoc();
     if ($prop) {
-        $msg = $approve ? "Your listing '{$prop['title']}' has been approved!" : "Your listing '{$prop['title']}' was not approved.";
-        addNotification($prop['user_id'], 'Listing ' . ($approve ? 'Approved' : 'Rejected'), $msg, 'approval');
+        addNotification($prop['user_id'], 'Listing Approved', "Your listing '{$prop['title']}' has been approved!", 'approval');
     }
 
-    respondSuccess([], $approve ? 'Listing approved.' : 'Listing rejected.');
+    respondSuccess([], 'Listing approved.');
+}
+
+function handleReject($id) {
+    if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $data = getRequestBody();
+        $id = $data['id'] ?? null;
+    }
+    if (!$id) respondError('Listing ID required.');
+    $user = requireAuth(['admin']);
+    $db = getMysqliDB();
+
+    $updStmt = $db->prepare("UPDATE listings SET status = 'rejected' WHERE id = ?");
+    $updStmt->bind_param('i', $id);
+    $updStmt->execute();
+
+    $propStmt = $db->prepare("SELECT user_id, title FROM listings WHERE id = ?");
+    $propStmt->bind_param('i', $id);
+    $propStmt->execute();
+    $prop = $propStmt->get_result()->fetch_assoc();
+    if ($prop) {
+        addNotification($prop['user_id'], 'Listing Rejected', "Your listing '{$prop['title']}' was not approved.", 'approval');
+    }
+
+    respondSuccess([], 'Listing rejected.');
 }
 
 function handleBarangays() {

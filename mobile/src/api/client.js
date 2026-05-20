@@ -11,12 +11,25 @@ const getBaseUrl = () => {
     return 'http://localhost/kab-home-109-project-final/';
   }
 
+  // Check if we are on an emulator
+  if (Platform.OS === 'android') {
+    // 10.0.2.2 is the special IP for the host machine in Android emulators
+    // This is often more reliable than hostUri in some environments
+    // return 'http://10.0.2.2/kab-home-109-project-final/'; 
+  }
+
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
     const ip = hostUri.split(':')[0];
     return `http://${ip}/kab-home-109-project-final/`;
   }
-  // Fallback for development/production
+
+  // Fallback for Android emulator
+  if (Platform.OS === 'android') {
+    return 'http://10.0.2.2/kab-home-109-project-final/';
+  }
+  
+  // Fallback for iOS simulator or other
   return 'http://localhost/kab-home-109-project-final/';
 };
 

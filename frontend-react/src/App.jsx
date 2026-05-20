@@ -7,6 +7,12 @@ import ListingDetail from './pages/ListingDetail'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
+import AdminDashboard from './pages/AdminDashboard'
+import AdminUsers from './pages/AdminUsers'
+import AdminListings from './pages/AdminListings'
+import AdminReviews from './pages/AdminReviews'
+import AdminInquiries from './pages/AdminInquiries'
+import AdminReports from './pages/AdminReports'
 import AddListing from './pages/AddListing'
 import ManageListings from './pages/ManageListings'
 import Inquiries from './pages/Inquiries'
@@ -14,6 +20,7 @@ import Favorites from './pages/Favorites'
 import Settings from './pages/Settings'
 import Header from './components/Header'
 import Footer from './components/Footer'
+import ProtectedRoute from './components/ProtectedRoute'
 
 function App() {
   const location = useLocation()
@@ -38,12 +45,21 @@ function App() {
           <Route path="/listing/:id" element={<ListingDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/dashboard/add-listing" element={<AddListing />} />
-          <Route path="/dashboard/manage-listings" element={<ManageListings />} />
-          <Route path="/dashboard/inquiries" element={<Inquiries />} />
-          <Route path="/dashboard/favorites" element={<Favorites />} />
-          <Route path="/dashboard/settings" element={<Settings />} />
+          
+          {/* Dashboard & Admin Protected Routes */}
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/admin" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><AdminUsers /></ProtectedRoute>} />
+          <Route path="/admin/listings" element={<ProtectedRoute allowedRoles={['admin']}><AdminListings /></ProtectedRoute>} />
+          <Route path="/admin/reviews" element={<ProtectedRoute allowedRoles={['admin']}><AdminReviews /></ProtectedRoute>} />
+          <Route path="/admin/inquiries" element={<ProtectedRoute allowedRoles={['admin']}><AdminInquiries /></ProtectedRoute>} />
+          <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={['admin']}><AdminReports /></ProtectedRoute>} />
+          
+          <Route path="/dashboard/add-listing" element={<ProtectedRoute allowedRoles={['landlord', 'admin']}><AddListing /></ProtectedRoute>} />
+          <Route path="/dashboard/manage-listings" element={<ProtectedRoute allowedRoles={['landlord', 'admin']}><ManageListings /></ProtectedRoute>} />
+          <Route path="/dashboard/inquiries" element={<ProtectedRoute><Inquiries /></ProtectedRoute>} />
+          <Route path="/dashboard/favorites" element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
+          <Route path="/dashboard/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
         </Routes>
       </main>
       {!isDashboard && <Footer />}
