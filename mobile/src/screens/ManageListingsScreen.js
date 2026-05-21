@@ -12,7 +12,8 @@ import {
   ChevronLeft, 
   ArrowRight,
   Archive,
-  RotateCcw
+  RotateCcw,
+  AlertCircle
 } from 'lucide-react-native';
 import client, { BASE_URL } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -39,7 +40,8 @@ const ManageListingsScreen = ({ navigation }) => {
   const fetchListings = async (isRefreshing = false) => {
     if (isRefreshing) setRefreshing(true);
     try {
-      const res = await client.get(`api/get-my-listings.php?status=${statusFilter}`);
+      // Fetch all listings once, then filter on frontend for instant feedback
+      const res = await client.get('api/get-my-listings.php');
       if (res.data.success) {
         setListings(res.data.listings || []);
       } else {
@@ -58,11 +60,17 @@ const ManageListingsScreen = ({ navigation }) => {
   };
 
   useEffect(() => {
+    fetchListings();
     const unsubscribe = navigation.addListener('focus', () => {
       fetchListings();
     });
     return unsubscribe;
-  }, [navigation, statusFilter]);
+  }, [navigation]);
+
+  const filteredListings = listings.filter(item => {
+    if (!statusFilter) return true; // Show all
+    return item.status === statusFilter;
+  });
 
   const handleAction = async (id, action) => {
     const performAction = async () => {
@@ -107,85 +115,106 @@ const ManageListingsScreen = ({ navigation }) => {
     return `${BASE_URL}assets/uploads/${path}`;
   };
 
-  const renderListingCard = ({ item }) => (
-    <View style={styles.card}>
-      <View style={styles.cardContent}>
-        <Image 
-          source={{ uri: getImageUrl(item.primary_image) }} 
-          style={styles.thumb}
-        />
-        <View style={styles.info}>
-          <View style={styles.statusRow}>
-            <View style={[
-              styles.statusBadge, 
-              { backgroundColor: item.status === 'approved' ? '#ecfdf5' : item.status === 'archived' ? '#f1f5f9' : '#fffbeb' }
-            ]}>
-              <Text style={[
-                styles.statusText, 
-                { color: item.status === 'approved' ? '#059669' : item.status === 'archived' ? '#64748b' : '#d97706' }
-              ]}>
-                {item.status?.toUpperCase() || 'PENDING'}
-              </Text>
+  const getStatusStyle = (status) => {
+    switch (status?.toLowerCase()) {
+      case 'approved':
+        return { bg: '#ecfdf5', text: '#059669' };
+      case 'rejected':
+        return { bg: '#fef2f2', text: '#ef4444' };
+      case 'archived':
+        return { bg: '#f1f5f9', text: '#64748b' };
+      case 'pending':
+      default:
+        return { bg: '#fffbeb', text: '#d97706' };
+    }
+  };
+
+  const renderListingCard = ({ item }) => {
+    const statusStyle = getStatusStyle(item.status);
+    
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardContent}>
+          <Image 
+            source={{ uri: getImageUrl(item.primary_image) }} 
+            style={styles.thumb}
+          />
+          <View style={styles.info}>
+            <View style={styles.statusRow}>
+              <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
+                <Text style={[styles.statusText, { color: statusStyle.text }]}>
+                  {item.status?.toUpperCase() || 'PENDING'}
+                </Text>
+              </View>
+              <Text style={styles.date}>{item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}</Text>
             </View>
-            <Text style={styles.date}>{item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}</Text>
-          </View>
-          
-          <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
-          <Text style={styles.price}>₱{(item.price_min || 0).toLocaleString()} / mo</Text>
-          
-          <View style={styles.stats}>
-            <View style={styles.statItem}>
-              <Eye size={12} color="#94a3b8" />
-              <Text style={styles.statVal}>{item.views || 0}</Text>
+            
+            <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
+            <Text style={styles.price}>₱{(item.price_min || 0).toLocaleString()} / mo</Text>
+            
+            <View style={styles.stats}>
+              <View style={styles.statItem}>
+                <Eye size={12} color="#94a3b8" />
+                <Text style={styles.statVal}>{item.views || 0}</Text>
+              </View>
+              <View style={styles.dot} />
+              <Text style={styles.statLabel}>{item.type?.replace('_', ' ') || 'PROPERTY'}</Text>
             </View>
-            <View style={styles.dot} />
-            <Text style={styles.statLabel}>{item.type?.replace('_', ' ') || 'PROPERTY'}</Text>
+
+            {item.status === 'rejected' && item.rejection_reason && (
+              <View style={styles.rejectionBox}>
+                <AlertCircle size={12} color="#ef4444" />
+                <Text style={styles.rejectionText} numberOfLines={2}>
+                  {item.rejection_reason}
+                </Text>
+              </View>
+            )}
           </View>
         </View>
-      </View>
 
-      <View style={styles.actions}>
-        <TouchableOpacity 
-          style={styles.actionBtn} 
-          onPress={() => navigation.navigate('ListingDetail', { listingId: item.id })}
-        >
-          <Eye size={16} color="#64748b" />
-          <Text style={styles.actionText}>VIEW</Text>
-        </TouchableOpacity>
-        
-        <View style={styles.actionDivider} />
-        
-        <TouchableOpacity 
-          style={styles.actionBtn} 
-          onPress={() => navigation.navigate('AddListing', { listingId: item.id })}
-        >
-          <Edit2 size={16} color="#059669" />
-          <Text style={[styles.actionText, { color: '#059669' }]}>EDIT</Text>
-        </TouchableOpacity>
-
-        <View style={styles.actionDivider} />
-
-        {item.status === 'archived' ? (
-          <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'restore')}>
-            <RotateCcw size={16} color="#6366f1" />
-            <Text style={[styles.actionText, { color: '#6366f1' }]}>RESTORE</Text>
+        <View style={styles.actions}>
+          <TouchableOpacity 
+            style={styles.actionBtn} 
+            onPress={() => navigation.navigate('ListingDetail', { listingId: item.id })}
+          >
+            <Eye size={16} color="#64748b" />
+            <Text style={styles.actionText}>VIEW</Text>
           </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'archive')}>
-            <Archive size={16} color="#f59e0b" />
-            <Text style={[styles.actionText, { color: '#f59e0b' }]}>ARCHIVE</Text>
+          
+          <View style={styles.actionDivider} />
+          
+          <TouchableOpacity 
+            style={styles.actionBtn} 
+            onPress={() => navigation.navigate('AddListing', { listingId: item.id })}
+          >
+            <Edit2 size={16} color="#059669" />
+            <Text style={[styles.actionText, { color: '#059669' }]}>EDIT</Text>
           </TouchableOpacity>
-        )}
 
-        <View style={styles.actionDivider} />
+          <View style={styles.actionDivider} />
 
-        <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'delete')}>
-          <Trash2 size={16} color="#ef4444" />
-          <Text style={[styles.actionText, { color: '#ef4444' }]}>DELETE</Text>
-        </TouchableOpacity>
+          {item.status === 'archived' ? (
+            <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'restore')}>
+              <RotateCcw size={16} color="#6366f1" />
+              <Text style={[styles.actionText, { color: '#6366f1' }]}>RESTORE</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'archive')}>
+              <Archive size={16} color="#f59e0b" />
+              <Text style={[styles.actionText, { color: '#f59e0b' }]}>ARCHIVE</Text>
+            </TouchableOpacity>
+          )}
+
+          <View style={styles.actionDivider} />
+
+          <TouchableOpacity style={styles.actionBtn} onPress={() => handleAction(item.id, 'delete')}>
+            <Trash2 size={16} color="#ef4444" />
+            <Text style={[styles.actionText, { color: '#ef4444' }]}>DELETE</Text>
+          </TouchableOpacity>
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -243,7 +272,7 @@ const ManageListingsScreen = ({ navigation }) => {
         <FlatList
           key={numColumns}
           numColumns={numColumns}
-          data={listings}
+          data={filteredListings}
           renderItem={({ item }) => (
             <View style={numColumns > 1 ? { width: '50%', paddingHorizontal: 12 } : { width: '100%' }}>
               {renderListingCard({ item })}
@@ -398,6 +427,23 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 20,
     backgroundColor: '#f8fafc',
+  },
+  rejectionBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    padding: 8,
+    backgroundColor: '#fef2f2',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#fee2e2',
+  },
+  rejectionText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#ef4444',
+    flex: 1,
   },
   info: {
     flex: 1,

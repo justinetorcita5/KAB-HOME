@@ -197,8 +197,8 @@ const AddListingScreen = ({ route, navigation }) => {
 
   const validateStep = () => {
     if (currentStep === 1) {
-      if (!formData.title || !formData.type || !formData.price_min) {
-        Alert.alert('Missing Info', 'Please fill in Title, Property Type, and Price.');
+      if (!formData.title || !formData.type || !formData.price_min || !formData.available_slots) {
+        Alert.alert('Missing Info', 'Please fill in Title, Property Type, Price, and Available Slots.');
         return false;
       }
     } else if (currentStep === 2) {
@@ -320,8 +320,8 @@ const AddListingScreen = ({ route, navigation }) => {
           <ChevronLeft size={24} color="#1e293b" />
         </TouchableOpacity>
         <View>
-          <Text style={styles.headerSubtitle}>NEW PROPERTY</Text>
-          <Text style={styles.headerTitle}>Add Listing</Text>
+          <Text style={styles.headerSubtitle}>{isEditing ? 'EDIT PROPERTY' : 'NEW PROPERTY'}</Text>
+          <Text style={styles.headerTitle}>{isEditing ? 'Edit Listing' : 'Add Listing'}</Text>
         </View>
         <View style={{ width: 44 }} />
       </View>
@@ -390,6 +390,17 @@ const AddListingScreen = ({ route, navigation }) => {
                   onChangeText={val => setFormData({...formData, price_max: val})}
                 />
               </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>AVAILABLE SLOTS *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. 1"
+                keyboardType="numeric"
+                value={formData.available_slots}
+                onChangeText={val => setFormData({...formData, available_slots: val})}
+              />
             </View>
 
             <View style={styles.inputGroup}>
@@ -500,17 +511,21 @@ const AddListingScreen = ({ route, navigation }) => {
             <Text style={styles.label}>PROPERTY PHOTOS (MAX 5) *</Text>
             <View style={styles.imageGrid}>
               {/* Existing Images */}
-              {existingImages.map((img, i) => (
-                <View key={`existing-${i}`} style={styles.imageContainer}>
-                  <Image 
-                    source={{ uri: `${BASE_URL}assets/uploads/${img.image_path.split('/').pop()}` }} 
-                    style={styles.previewImage} 
-                  />
-                  <TouchableOpacity style={styles.removeImgBtn} onPress={() => removeExistingImage(img.id)}>
-                    <X size={12} color="#fff" />
-                  </TouchableOpacity>
-                </View>
-              ))}
+              {existingImages.map((img, i) => {
+                const imgPath = img.image_path.split('/').pop();
+                const fullUrl = `${BASE_URL}assets/uploads/${imgPath}`;
+                return (
+                  <View key={`existing-${i}`} style={styles.imageContainer}>
+                    <Image 
+                      source={{ uri: fullUrl }} 
+                      style={styles.previewImage} 
+                    />
+                    <TouchableOpacity style={styles.removeImgBtn} onPress={() => removeExistingImage(img.id)}>
+                      <X size={12} color="#fff" />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
               
               {/* New Images */}
               {images.map((img, i) => (

@@ -323,13 +323,14 @@ function handleReject($id) {
     if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $data = getRequestBody();
         $id = $data['id'] ?? null;
+        $reason = $data['reason'] ?? null;
     }
     if (!$id) respondError('Listing ID required.');
     $user = requireAuth(['admin']);
     $db = getMysqliDB();
 
-    $updStmt = $db->prepare("UPDATE listings SET status = 'rejected' WHERE id = ?");
-    $updStmt->bind_param('i', $id);
+    $updStmt = $db->prepare("UPDATE listings SET status = 'rejected', rejection_reason = ? WHERE id = ?");
+    $updStmt->bind_param('si', $reason, $id);
     $updStmt->execute();
 
     $propStmt = $db->prepare("SELECT user_id, title FROM listings WHERE id = ?");
@@ -337,7 +338,9 @@ function handleReject($id) {
     $propStmt->execute();
     $prop = $propStmt->get_result()->fetch_assoc();
     if ($prop) {
-        addNotification($prop['user_id'], 'Listing Rejected', "Your listing '{$prop['title']}' was not approved.", 'approval');
+        $notifMsg = "Your listing '{$prop['title']}' was not approved.";
+        if ($reason) $notifMsg .= " Reason: $reason";
+        addNotification($prop['user_id'], 'Listing Rejected', $notifMsg, 'approval');
     }
 
     respondSuccess([], 'Listing rejected.');

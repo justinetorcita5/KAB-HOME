@@ -33,35 +33,56 @@ const AdminListingsScreen = ({ navigation }) => {
   }, []);
 
   const handleAction = async (id, action) => {
-    const actionLabel = action === 'approve' ? 'approve' : 'reject';
-    Alert.alert(
-      `${actionLabel.charAt(0).toUpperCase() + actionLabel.slice(1)} Listing`,
-      `Are you sure you want to ${actionLabel} this listing?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Yes',
-          onPress: async () => {
-            setProcessingId(id);
-            try {
-              const res = await client.post(`backend/api/properties.php?action=${action}`, {
-                id: id
-              });
-              if (res.data.success) {
-                setListings(prev => prev.map(l => 
-                  l.id === id ? { ...l, status: action === 'approve' ? 'approved' : 'rejected' } : l
-                ));
+    if (action === 'reject') {
+      Alert.prompt(
+        'Reject Listing',
+        'Please provide a reason for rejection:',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Reject',
+            style: 'destructive',
+            onPress: async (reason) => {
+              if (!reason) {
+                Alert.alert('Error', 'Rejection reason is required.');
+                return;
               }
-            } catch (err) {
-              console.error(`Error ${action}ing listing:`, err);
-              Alert.alert('Error', 'Action failed');
-            } finally {
-              setProcessingId(null);
+              performAction(id, 'reject', reason);
             }
           }
-        }
-      ]
-    );
+        ],
+        'plain-text'
+      );
+    } else {
+      Alert.alert(
+        'Approve Listing',
+        'Are you sure you want to approve this listing?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Yes', onPress: () => performAction(id, 'approve') }
+        ]
+      );
+    }
+  };
+
+  const performAction = async (id, action, reason = null) => {
+    setProcessingId(id);
+    try {
+      const res = await client.post(`backend/api/properties.php?action=${action}`, {
+        id: id,
+        reason: reason
+      });
+      if (res.data.success) {
+        setListings(prev => prev.map(l => 
+          l.id === id ? { ...l, status: action === 'approve' ? 'approved' : 'rejected', rejection_reason: reason } : l
+        ));
+      }
+    } catch (err) {
+      console.error(`Error ${action}ing listing:`, err);
+      Alert.alert('Error', 'Action failed');
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   const getImageUrl = (path) => {
