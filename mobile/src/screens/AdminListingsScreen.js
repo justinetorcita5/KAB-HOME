@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ActivityIndicator, Alert, RefreshControl, ScrollView, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ActivityIndicator, Alert, RefreshControl, ScrollView, Dimensions, Platform } from 'react-native';
 import { Building, CheckCircle2, XCircle, MapPin, DollarSign, Clock, ChevronLeft, Eye, ExternalLink } from 'lucide-react-native';
 import client, { BASE_URL } from '../api/client';
 
@@ -34,25 +34,41 @@ const AdminListingsScreen = ({ navigation }) => {
 
   const handleAction = async (id, action) => {
     if (action === 'reject') {
-      Alert.prompt(
-        'Reject Listing',
-        'Please provide a reason for rejection:',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Reject',
-            style: 'destructive',
-            onPress: async (reason) => {
-              if (!reason) {
-                Alert.alert('Error', 'Rejection reason is required.');
-                return;
+      if (Platform.OS === 'ios') {
+        Alert.prompt(
+          'Reject Listing',
+          'Please provide a reason for rejection:',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Reject',
+              style: 'destructive',
+              onPress: async (reason) => {
+                if (!reason) {
+                  Alert.alert('Error', 'Rejection reason is required.');
+                  return;
+                }
+                performAction(id, 'reject', reason);
               }
-              performAction(id, 'reject', reason);
             }
-          }
-        ],
-        'plain-text'
-      );
+          ],
+          'plain-text'
+        );
+      } else {
+        // Android fallback: Just ask for confirmation and use a default reason or no reason
+        Alert.alert(
+          'Reject Listing',
+          'Are you sure you want to reject this listing?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { 
+              text: 'Reject', 
+              style: 'destructive', 
+              onPress: () => performAction(id, 'reject', 'Does not meet requirements') 
+            }
+          ]
+        );
+      }
     } else {
       Alert.alert(
         'Approve Listing',

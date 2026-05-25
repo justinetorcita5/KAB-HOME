@@ -88,14 +88,14 @@ if (!empty($amenities) && is_array($amenities)) {
 $whereStr = implode(' AND ', $where);
 
 // Sort
-$orderBy = match($sort) {
-    'price_asc'    => 'l.price_min ASC',
-    'price_desc'   => 'l.price_min DESC',
-    'most_viewed'  => 'l.views DESC',
-    'rating'       => 'avg_rating DESC',
-    'featured'     => 'l.is_featured DESC, l.created_at DESC',
-    default        => 'l.created_at DESC',
-};
+$orderBy = 'l.created_at DESC';
+switch ($sort) {
+    case 'price_asc':    $orderBy = 'l.price_min ASC'; break;
+    case 'price_desc':   $orderBy = 'l.price_min DESC'; break;
+    case 'most_viewed':  $orderBy = 'l.views DESC'; break;
+    case 'rating':       $orderBy = 'avg_rating DESC'; break;
+    case 'featured':     $orderBy = 'l.is_featured DESC, l.created_at DESC'; break;
+}
 
 // Count total
 $countSql = "SELECT COUNT(*) FROM listings l WHERE $whereStr";

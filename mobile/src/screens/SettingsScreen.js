@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Switch, Dimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Switch, Dimensions, Platform, Image } from 'react-native';
 import { ChevronLeft, Bell, Moon, Globe, Shield, Info, ChevronRight, LogOut } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { BASE_URL } from '../api/client';

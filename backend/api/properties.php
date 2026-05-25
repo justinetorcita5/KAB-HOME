@@ -304,7 +304,7 @@ function handleApprove($id) {
     $user = requireAuth(['admin']);
     $db = getMysqliDB();
 
-    $updStmt = $db->prepare("UPDATE listings SET status = 'approved' WHERE id = ?");
+    $updStmt = $db->prepare("UPDATE listings SET status = 'approved', rejection_reason = NULL WHERE id = ?");
     $updStmt->bind_param('i', $id);
     $updStmt->execute();
 
@@ -331,7 +331,16 @@ function handleReject($id) {
 
     $updStmt = $db->prepare("UPDATE listings SET status = 'rejected', rejection_reason = ? WHERE id = ?");
     $updStmt->bind_param('si', $reason, $id);
-    $updStmt->execute();
+    
+    if (!$updStmt->execute()) {
+        // If it fails, maybe the column is missing? Let's try to add it and retry
+        if ($db->errno === 1054) { // Unknown column 'rejection_reason'
+            $db->query("ALTER TABLE listings ADD COLUMN rejection_reason TEXT DEFAULT NULL AFTER status");
+            $updStmt->execute();
+        } else {
+            respondError('Database error: ' . $db->error);
+        }
+    }
 
     $propStmt = $db->prepare("SELECT user_id, title FROM listings WHERE id = ?");
     $propStmt->bind_param('i', $id);

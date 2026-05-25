@@ -40,12 +40,12 @@ function getListingTypeBadge(string $type): string {
 }
 
 function getListingTypeColor(string $type): string {
-    return match($type) {
-        'boarding_house' => '#1a56db',
-        'apartment'      => '#7c3aed',
-        'bedspace'       => '#059669',
-        default          => '#6b7280',
-    };
+    switch ($type) {
+        case 'boarding_house': return '#1a56db';
+        case 'apartment':      return '#7c3aed';
+        case 'bedspace':       return '#059669';
+        default:               return '#6b7280';
+    }
 }
 
 function getAmenityIcon(string $amenity): string {
@@ -193,21 +193,28 @@ function incrementViews(int $listingId): void {
 
 function getListingById(int $id): ?array {
     $db = getDB();
-    $stmt = $db->prepare("
-        SELECT l.*, u.name as landlord_name, u.phone as landlord_phone, 
-               u.is_verified as landlord_verified, u.created_at as landlord_since,
-               (SELECT AVG(rating) FROM reviews WHERE listing_id = l.id) as avg_rating,
-               (SELECT COUNT(*) FROM reviews WHERE listing_id = l.id) as review_count
-        FROM listings l
-        JOIN users u ON l.user_id = u.id
-        WHERE l.id = ?
-    ");
-    $stmt->execute([$id]);
-    $row = $stmt->fetch();
-    if ($row && $row['amenities']) {
-        $row['amenities'] = json_decode($row['amenities'], true) ?? [];
+    try {
+        $stmt = $db->prepare("
+            SELECT l.*, u.name as landlord_name, u.phone as landlord_phone, 
+                   u.is_verified as landlord_verified
+            FROM listings l
+            JOIN users u ON l.user_id = u.id
+            WHERE l.id = ?
+        ");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        if ($row) {
+            if (isset($row['amenities']) && is_string($row['amenities'])) {
+                $row['amenities'] = json_decode($row['amenities'], true) ?? [];
+            }
+            // Add rating and count separately to avoid complex join issues
+            $row['avg_rating'] = getAvgRating($id);
+            $row['review_count'] = getReviewCount($id);
+        }
+        return $row ?: null;
+    } catch (Throwable $e) {
+        return null;
     }
-    return $row ?: null;
 }
 
 function getAvgPriceByBarangay(string $barangay): float {

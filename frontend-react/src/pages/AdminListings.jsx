@@ -46,14 +46,21 @@ const AdminListings = () => {
   }
 
   const handleAction = async (id, action) => {
+    let reason = null
+    if (action === 'reject') {
+      reason = prompt('Please provide a reason for rejection:', 'Does not meet requirements')
+      if (reason === null) return // User cancelled
+    }
+
     setProcessingId(id)
     try {
       const res = await axios.post(`/backend/api/properties.php?action=${action}`, {
-        id: id
+        id: id,
+        reason: reason
       })
       if (res.data.success) {
         setListings(prev => prev.map(l => 
-          l.id === id ? { ...l, status: action === 'approve' ? 'approved' : 'rejected' } : l
+          l.id === id ? { ...l, status: action === 'approve' ? 'approved' : 'rejected', rejection_reason: reason } : l
         ))
       }
     } catch (err) {

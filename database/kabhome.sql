@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS `listings` (
   `available_slots` INT NOT NULL DEFAULT 0,
   `gender_preference` ENUM('male','female','any') NOT NULL DEFAULT 'any',
   `status` ENUM('pending','approved','rejected','archived') NOT NULL DEFAULT 'pending',
+  `rejection_reason` TEXT DEFAULT NULL,
   `is_featured` TINYINT(1) NOT NULL DEFAULT 0,
   `views` INT NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
